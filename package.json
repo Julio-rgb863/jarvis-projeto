@@ -1,0 +1,32 @@
+{
+	"name": "jarvis-projeto",
+	"version": "1.0.0",
+	"private": true,
+	"description": "",
+	"scripts": {
+		"dev": "turbo dev",
+		"build": "turbo build",
+		"lint": "turbo lint",
+		"typecheck": "turbo typecheck",
+		"test": "turbo test",
+		"prepare": "husky"
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": "12.25.1",
+			"onFail": "download"
+		}
+	},
+	"packageManager": "pnpm@12.25.1",
+	"type": "module",
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.9",
+		"husky": "^9.1.7",
+		"turbo": "^2.11.13",
+		"typescript": "^7.0.2"
+	}
+}
