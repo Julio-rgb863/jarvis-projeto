@@ -40,29 +40,42 @@ export const listQuerySchema = z.object({
 
 ```typescript
 // notes.controller.ts
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { z } from 'zod';
+import {
+	Body,
+	Controller,
+	Get,
+	Param,
+	Patch,
+	Post,
+	Query,
+} from "@nestjs/common";
+import { z } from "zod";
 
 const id = z.coerce.number().int().positive();
 
-@Controller('notes')
+@Controller("notes")
 export class NotesController {
-  constructor(private readonly notes: NotesService) {}
+	constructor(private readonly notes: NotesService) {}
 
-  @Post()
-  create(@Body({ schema: createNoteSchema }) body: CreateNote) {
-    return this.notes.create(body);
-  }
+	@Post()
+	create(@Body({ schema: createNoteSchema }) body: CreateNote) {
+		return this.notes.create(body);
+	}
 
-  @Get()
-  list(@Query({ schema: listQuerySchema }) query: z.infer<typeof listQuerySchema>) {
-    return this.notes.list(query);
-  }
+	@Get()
+	list(
+		@Query({ schema: listQuerySchema }) query: z.infer<typeof listQuerySchema>,
+	) {
+		return this.notes.list(query);
+	}
 
-  @Patch(':id')
-  update(@Param('id', { schema: id }) noteId: number, @Body({ schema: updateNoteSchema }) body: UpdateNote) {
-    return this.notes.update(noteId, body);
-  }
+	@Patch(":id")
+	update(
+		@Param("id", { schema: id }) noteId: number,
+		@Body({ schema: updateNoteSchema }) body: UpdateNote,
+	) {
+		return this.notes.update(noteId, body);
+	}
 }
 ```
 

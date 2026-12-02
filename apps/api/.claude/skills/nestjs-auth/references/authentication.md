@@ -68,34 +68,43 @@ export class CredentialsService {
 ```typescript
 @Injectable()
 export class SessionAuth extends SessionCookieProvider<User> {
-  constructor(private readonly users: UsersRepository, registry: AuthenticationRegistry) {
-    super();
-    registry.registerProvider(this); // order 0
-  }
-  validate(session: SessionRecord) {
-    return this.users.findById(session.userId); // null ends the session
-  }
+	constructor(
+		private readonly users: UsersRepository,
+		registry: AuthenticationRegistry,
+	) {
+		super();
+		registry.registerProvider(this); // order 0
+	}
+	validate(session: SessionRecord) {
+		return this.users.findById(session.userId); // null ends the session
+	}
 }
 
 @Public()
-@Controller('auth')
+@Controller("auth")
 export class AuthController {
-  constructor(private readonly credentials: CredentialsService, private readonly signInService: SignInService) {}
+	constructor(
+		private readonly credentials: CredentialsService,
+		private readonly signInService: SignInService,
+	) {}
 
-  @Post('sign-in')
-  @HttpCode(200)
-  async signIn(@Body({ schema: credentialsSchema }) body: Credentials) {
-    const user = await this.credentials.verify(body.email, body.password);
-    if (!user) throw new UnauthorizedException('Invalid email or password');
-    const { session } = await this.signInService.signIn(user.id, { method: 'password' }); // sets the cookie itself
-    return { mfaRequired: session.mfa === 'pending' };
-  }
+	@Post("sign-in")
+	@HttpCode(200)
+	async signIn(@Body({ schema: credentialsSchema }) body: Credentials) {
+		const user = await this.credentials.verify(body.email, body.password);
+		if (!user) throw new UnauthorizedException("Invalid email or password");
+		const { session } = await this.signInService.signIn(user.id, {
+			method: "password",
+		}); // sets the cookie itself
+		return { mfaRequired: session.mfa === "pending" };
+	}
 
-  @Post('sign-out')
-  @HttpCode(204)
-  async signOut() {
-    if (!(await this.signInService.signOut())) throw new UnauthorizedException(); // no session cookie
-  }
+	@Post("sign-out")
+	@HttpCode(204)
+	async signOut() {
+		if (!(await this.signInService.signOut()))
+			throw new UnauthorizedException(); // no session cookie
+	}
 }
 ```
 
@@ -225,38 +234,46 @@ Sign in with `PasswordHasher.verify()` as above, then `return { accessToken: awa
 ```typescript
 @Injectable()
 export class ApiKeyAuth extends ApiKeyProvider<User> {
-  constructor(private readonly keys: ApiKeysRepository, private readonly users: UsersRepository, registry: AuthenticationRegistry) {
-    super({ prefix: 'acme' }); // keys look like acme_<id>_<secret>; the prefix lets secret scanners find leaks
-    registry.registerProvider(this, { order: 2 });
-  }
+	constructor(
+		private readonly keys: ApiKeysRepository,
+		private readonly users: UsersRepository,
+		registry: AuthenticationRegistry,
+	) {
+		super({ prefix: "acme" }); // keys look like acme_<id>_<secret>; the prefix lets secret scanners find leaks
+		registry.registerProvider(this, { order: 2 });
+	}
 
-  // Called with the id part of a key; the provider compares the SHA-256 in constant time and checks expiresAt.
-  async findKey(id: string) {
-    const key = await this.keys.findById(id);
-    const user = key && (await this.users.findById(key.userId));
-    return user ? { hash: key.hash, user, expiresAt: key.expiresAt } : null; // null: unknown, revoked, or owner gone
-  }
+	// Called with the id part of a key; the provider compares the SHA-256 in constant time and checks expiresAt.
+	async findKey(id: string) {
+		const key = await this.keys.findById(id);
+		const user = key && (await this.users.findById(key.userId));
+		return user ? { hash: key.hash, user, expiresAt: key.expiresAt } : null; // null: unknown, revoked, or owner gone
+	}
 }
 
 // Managed with a session only: a leaked key can't create more keys or revoke its owner's.
 @Authenticate({ providers: [SessionAuth] })
-@Controller('api-keys')
+@Controller("api-keys")
 export class ApiKeysController {
-  constructor(private readonly apiKeyAuth: ApiKeyAuth, private readonly keys: ApiKeysRepository) {}
+	constructor(
+		private readonly apiKeyAuth: ApiKeyAuth,
+		private readonly keys: ApiKeysRepository,
+	) {}
 
-  @Post()
-  async create(@CurrentUser('id') userId: string) {
-    const { key, id, hash } = this.apiKeyAuth.generate();
-    const expiresAt = new Date(Date.now() + 365 * 24 * 3600 * 1000);
-    await this.keys.insert({ id, userId, hash, expiresAt }); // store the hash, never the key
-    return { id, key, expiresAt }; // the only response that ever contains the key
-  }
+	@Post()
+	async create(@CurrentUser("id") userId: string) {
+		const { key, id, hash } = this.apiKeyAuth.generate();
+		const expiresAt = new Date(Date.now() + 365 * 24 * 3600 * 1000);
+		await this.keys.insert({ id, userId, hash, expiresAt }); // store the hash, never the key
+		return { id, key, expiresAt }; // the only response that ever contains the key
+	}
 
-  @Delete(':id')
-  @HttpCode(204)
-  async revoke(@CurrentUser('id') userId: string, @Param('id') id: string) {
-    if (!(await this.keys.delete({ id, userId }))) throw new NotFoundException(); // another user's key: 404
-  }
+	@Delete(":id")
+	@HttpCode(204)
+	async revoke(@CurrentUser("id") userId: string, @Param("id") id: string) {
+		if (!(await this.keys.delete({ id, userId })))
+			throw new NotFoundException(); // another user's key: 404
+	}
 }
 ```
 

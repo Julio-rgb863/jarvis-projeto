@@ -169,21 +169,21 @@ findOne(@Param('id') raw: string) {
 ## Server-Sent Events
 
 ```typescript
-import { Controller, MessageEvent, Sse } from '@nestjs/common';
-import { CurrentUser } from '@nestjs/authentication';
-import { Observable, finalize, map } from 'rxjs';
+import { Controller, MessageEvent, Sse } from "@nestjs/common";
+import { CurrentUser } from "@nestjs/authentication";
+import { Observable, finalize, map } from "rxjs";
 
 @Controller()
 export class EventsController {
-  constructor(private readonly events: EventsService) {}
+	constructor(private readonly events: EventsService) {}
 
-  @Sse('events')
-  stream(@CurrentUser() user: User): Observable<MessageEvent> {
-    return this.events.forUser(user.id).pipe(
-      map((e): MessageEvent => ({ type: e.type, data: e.payload })), // event name; data is a string or an object
-      finalize(() => this.events.release(user.id)), // runs on disconnect too
-    );
-  }
+	@Sse("events")
+	stream(@CurrentUser() user: User): Observable<MessageEvent> {
+		return this.events.forUser(user.id).pipe(
+			map((e): MessageEvent => ({ type: e.type, data: e.payload })), // event name; data is a string or an object
+			finalize(() => this.events.release(user.id)), // runs on disconnect too
+		);
+	}
 }
 ```
 

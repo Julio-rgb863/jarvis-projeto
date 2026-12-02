@@ -101,59 +101,83 @@ After every schema change: `npx drizzle-kit generate --name=<what changed>`, and
 ### A repository: owner-scoped queries, cursor paging, 409s
 
 ```typescript
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectDrizzle } from '@nestjs/drizzle';
-import { and, asc, eq, gt } from 'drizzle-orm';
-import type { Database } from '../db/database.js';
-import { notes, users } from '../db/schema.js';
+import {
+	ConflictException,
+	Injectable,
+	NotFoundException,
+} from "@nestjs/common";
+import { InjectDrizzle } from "@nestjs/drizzle";
+import { and, asc, eq, gt } from "drizzle-orm";
+import type { Database } from "../db/database.js";
+import { notes, users } from "../db/schema.js";
 
 @Injectable()
 export class NotesRepository {
-  constructor(@InjectDrizzle() private readonly db: Database) {}
+	constructor(@InjectDrizzle() private readonly db: Database) {}
 
-  async createUser(email: string) {
-    try {
-      const [user] = await this.db.insert(users).values({ email }).returning();
-      return user;
-    } catch (error) {
-      if (isUniqueViolation(error)) throw new ConflictException('Email already registered');
-      throw error;
-    }
-  }
+	async createUser(email: string) {
+		try {
+			const [user] = await this.db.insert(users).values({ email }).returning();
+			return user;
+		} catch (error) {
+			if (isUniqueViolation(error))
+				throw new ConflictException("Email already registered");
+			throw error;
+		}
+	}
 
-  /** limit + 1 rows: the extra one says there's a next page; its cursor is the last id returned. */
-  async page(userId: number, limit: number, after?: number) {
-    const rows = await this.db
-      .select()
-      .from(notes)
-      .where(and(eq(notes.userId, userId), after ? gt(notes.id, after) : undefined))
-      .orderBy(asc(notes.id))
-      .limit(limit + 1);
-    const items = rows.slice(0, limit);
-    return { items, nextCursor: rows.length > limit ? items[items.length - 1].id : null };
-  }
+	/** limit + 1 rows: the extra one says there's a next page; its cursor is the last id returned. */
+	async page(userId: number, limit: number, after?: number) {
+		const rows = await this.db
+			.select()
+			.from(notes)
+			.where(
+				and(eq(notes.userId, userId), after ? gt(notes.id, after) : undefined),
+			)
+			.orderBy(asc(notes.id))
+			.limit(limit + 1);
+		const items = rows.slice(0, limit);
+		return {
+			items,
+			nextCursor: rows.length > limit ? items[items.length - 1].id : null,
+		};
+	}
 
-  async update(userId: number, id: number, changes: { title?: string }) {
-    const [note] = await this.db
-      .update(notes)
-      .set(changes)
-      .where(and(eq(notes.id, id), eq(notes.userId, userId))) // someone else's note is simply not found
-      .returning();
-    if (!note) throw new NotFoundException('Note not found');
-    return note;
-  }
+	async update(userId: number, id: number, changes: { title?: string }) {
+		const [note] = await this.db
+			.update(notes)
+			.set(changes)
+			.where(and(eq(notes.id, id), eq(notes.userId, userId))) // someone else's note is simply not found
+			.returning();
+		if (!note) throw new NotFoundException("Note not found");
+		return note;
+	}
 
-  userWithNotes(id: number) {
-    return this.db.query.users.findFirst({ where: { id }, with: { notes: true } }); // one query, nested result
-  }
+	userWithNotes(id: number) {
+		return this.db.query.users.findFirst({
+			where: { id },
+			with: { notes: true },
+		}); // one query, nested result
+	}
 }
 
 /** Drizzle wraps the driver's error: walk the causes. */
 export function isUniqueViolation(error: unknown): boolean {
-  for (let e = error as { code?: string; rawCode?: number; cause?: unknown } | undefined; e; e = e.cause as typeof e) {
-    if (e.code === 'SQLITE_CONSTRAINT_UNIQUE' || e.rawCode === 2067 || e.code === '23505') return true;
-  }
-  return false;
+	for (
+		let e = error as
+			| { code?: string; rawCode?: number; cause?: unknown }
+			| undefined;
+		e;
+		e = e.cause as typeof e
+	) {
+		if (
+			e.code === "SQLITE_CONSTRAINT_UNIQUE" ||
+			e.rawCode === 2067 ||
+			e.code === "23505"
+		)
+			return true;
+	}
+	return false;
 }
 ```
 

@@ -30,19 +30,21 @@ class ModA {}
 ## Tokens for things that aren't classes
 
 ```typescript
-export const NOTES_REPOSITORY = Symbol('NOTES_REPOSITORY');
+export const NOTES_REPOSITORY = Symbol("NOTES_REPOSITORY");
 
 @Module({
-  providers: [
-    { provide: NOTES_REPOSITORY, useClass: SqlNotesRepository }, // or useValue / useFactory
-    NotesService,
-  ],
+	providers: [
+		{ provide: NOTES_REPOSITORY, useClass: SqlNotesRepository }, // or useValue / useFactory
+		NotesService,
+	],
 })
 export class NotesModule {}
 
 @Injectable()
 export class NotesService {
-  constructor(@Inject(NOTES_REPOSITORY) private readonly repository: NotesRepository) {} // NotesRepository: an interface
+	constructor(
+		@Inject(NOTES_REPOSITORY) private readonly repository: NotesRepository,
+	) {} // NotesRepository: an interface
 }
 ```
 

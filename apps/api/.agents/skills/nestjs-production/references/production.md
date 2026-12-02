@@ -137,39 +137,58 @@ Checked: with a limit of 3, user A's 4th request is a 429 with `Retry-After: 60`
 ## Health and readiness
 
 ```typescript
-import { Controller, Get, Injectable } from '@nestjs/common';
-import { InjectDrizzle } from '@nestjs/drizzle';
-import { HealthCheck, HealthCheckService, HealthIndicatorService } from '@nestjs/terminus';
-import { sql } from 'drizzle-orm';
+import { Controller, Get, Injectable } from "@nestjs/common";
+import { InjectDrizzle } from "@nestjs/drizzle";
+import {
+	HealthCheck,
+	HealthCheckService,
+	HealthIndicatorService,
+} from "@nestjs/terminus";
+import { sql } from "drizzle-orm";
 
 @Injectable()
 export class DatabaseHealthIndicator {
-  constructor(private readonly indicators: HealthIndicatorService, @InjectDrizzle() private readonly db: Database) {}
+	constructor(
+		private readonly indicators: HealthIndicatorService,
+		@InjectDrizzle() private readonly db: Database,
+	) {}
 
-  isHealthy(key: string) {
-    // Return nothing from attempt(): its result is copied into the response body.
-    return this.indicators.check(key).attempt(async () => { await this.db.run(sql`select 1`); }).withTimeout('1s');
-  }
+	isHealthy(key: string) {
+		// Return nothing from attempt(): its result is copied into the response body.
+		return this.indicators
+			.check(key)
+			.attempt(async () => {
+				await this.db.run(sql`select 1`);
+			})
+			.withTimeout("1s");
+	}
 }
 
 @Public()
 @SkipThrottle()
 @Controller()
 export class HealthController {
-  constructor(private readonly health: HealthCheckService, private readonly database: DatabaseHealthIndicator) {}
+	constructor(
+		private readonly health: HealthCheckService,
+		private readonly database: DatabaseHealthIndicator,
+	) {}
 
-  @Get('health') live() { return { status: 'ok' }; } // liveness: no dependencies; a restart doesn't fix a database
+	@Get("health") live() {
+		return { status: "ok" };
+	} // liveness: no dependencies; a restart doesn't fix a database
 
-  @Get('ready')
-  @HealthCheck()
-  ready() { return this.health.check([() => this.database.isHealthy('database')]); } // 503 when a check fails
+	@Get("ready")
+	@HealthCheck()
+	ready() {
+		return this.health.check([() => this.database.isHealthy("database")]);
+	} // 503 when a check fails
 }
 
 // health.module.ts
 @Module({
-  imports: [TerminusModule.forRoot({ gracefulShutdownTimeoutMs: 2000 })],
-  controllers: [HealthController],
-  providers: [DatabaseHealthIndicator],
+	imports: [TerminusModule.forRoot({ gracefulShutdownTimeoutMs: 2000 })],
+	controllers: [HealthController],
+	providers: [DatabaseHealthIndicator],
 })
 export class HealthModule {}
 ```

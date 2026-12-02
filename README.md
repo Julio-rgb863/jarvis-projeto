@@ -30,26 +30,26 @@ Princípios do projeto:
 
 ## Funcionalidades planejadas
 
-| Área | O que faz |
-| --- | --- |
-| **Dashboard** | Patrimônio, saldo consolidado, fluxo de caixa, cartões, faturas e reserva de emergência |
-| **Bancos** | Integração com Nubank, Itaú e Mercado Pago via Open Finance |
-| **Simulador** | Juros compostos, aportes mensais, Tesouro x CDB, ETF x FII, com cenários otimista, neutro e conservador |
-| **IA financeira** | Responde perguntas como "posso comprar um notebook?" ou "qual investimento faz sentido?" |
-| **Insights** | Análises automáticas de gastos, patrimônio e renda |
-| **Metas** | Casa, carro, viagem, reserva e aposentadoria, com aporte ideal e prazo estimado |
-| **Alertas** | Contas vencendo, gastos incomuns, fatura fechando e metas atingidas |
+| Área              | O que faz                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| **Dashboard**     | Patrimônio, saldo consolidado, fluxo de caixa, cartões, faturas e reserva de emergência                 |
+| **Bancos**        | Integração com Nubank, Itaú e Mercado Pago via Open Finance                                             |
+| **Simulador**     | Juros compostos, aportes mensais, Tesouro x CDB, ETF x FII, com cenários otimista, neutro e conservador |
+| **IA financeira** | Responde perguntas como "posso comprar um notebook?" ou "qual investimento faz sentido?"                |
+| **Insights**      | Análises automáticas de gastos, patrimônio e renda                                                      |
+| **Metas**         | Casa, carro, viagem, reserva e aposentadoria, com aporte ideal e prazo estimado                         |
+| **Alertas**       | Contas vencendo, gastos incomuns, fatura fechando e metas atingidas                                     |
 
 ## Stack
 
-| Camada | Tecnologias |
-| --- | --- |
-| **Mobile** | React Native, Expo, Expo Router, React Query |
-| **API** | NestJS, Prisma, Zod, JWT |
-| **Dados** | PostgreSQL, Redis |
-| **Infra** | Docker, GitHub Actions |
-| **Monorepo** | pnpm, Turborepo |
-| **Qualidade** | TypeScript, Biome, Husky |
+| Camada        | Tecnologias                                  |
+| ------------- | -------------------------------------------- |
+| **Mobile**    | React Native, Expo, Expo Router, React Query |
+| **API**       | NestJS, Prisma, Zod, JWT                     |
+| **Dados**     | PostgreSQL, Redis                            |
+| **Infra**     | Docker, GitHub Actions                       |
+| **Monorepo**  | pnpm, Turborepo                              |
+| **Qualidade** | TypeScript, Biome, Husky                     |
 
 ## Arquitetura
 
@@ -119,13 +119,13 @@ REDIS_URL="redis://localhost:6379"
 
 ### Scripts
 
-| Comando | Descrição |
-| --- | --- |
-| `pnpm dev` | Inicia os apps em modo de desenvolvimento |
-| `pnpm build` | Gera o build de todos os pacotes |
-| `pnpm lint` | Roda o lint |
-| `pnpm typecheck` | Verifica os tipos |
-| `pnpm test` | Executa os testes |
+| Comando          | Descrição                                 |
+| ---------------- | ----------------------------------------- |
+| `pnpm dev`       | Inicia os apps em modo de desenvolvimento |
+| `pnpm build`     | Gera o build de todos os pacotes          |
+| `pnpm lint`      | Roda o lint                               |
+| `pnpm typecheck` | Verifica os tipos                         |
+| `pnpm test`      | Executa os testes                         |
 
 ## Segurança
 
