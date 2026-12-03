@@ -1,0 +1,336 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountType {
+  CHECKING
+  SAVINGS
+  WALLET
+  INVESTMENT
+  CREDIT_CARD
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+  INVESTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+  TRANSFER
+  INVESTMENT
+}
+
+enum InvoiceStatus {
+  OPEN
+  CLOSED
+  PAID
+  OVERDUE
+}
+
+enum GoalType {
+  EMERGENCY_FUND
+  PURCHASE
+  TRAVEL
+  RETIREMENT
+  OTHER
+}
+
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum InvestmentType {
+  TESOURO_DIRETO
+  CDB
+  LCI_LCA
+  FII
+  ETF
+  STOCK
+  CRYPTO
+  FUND
+  OTHER
+}
+
+enum InvestmentOperationType {
+  BUY
+  SELL
+  DIVIDEND
+  YIELD
+  FEE
+}
+
+enum AlertType {
+  BILL_DUE
+  INVOICE_CLOSING
+  UNUSUAL_SPEND
+  GOAL_REACHED
+  EMERGENCY_FUND_LOW
+  CUSTOM
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  currency     String   @default("BRL")
+  monthlyIncome Decimal? @db.Decimal(14, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  accounts       Account[]
+  creditCards    CreditCard[]
+  categories     Category[]
+  transactions   Transaction[]
+  goals          Goal[]
+  investments    Investment[]
+  alerts         Alert[]
+  conversations  AiConversation[]
+}
+
+model Account {
+  id                   String      @id @default(cuid())
+  userId               String
+  name                 String
+  institution          String
+  type                 AccountType
+  balance              Decimal     @default(0) @db.Decimal(14, 2)
+  currency             String      @default("BRL")
+  isArchived           Boolean     @default(false)
+  openFinanceAccountId String?     @unique
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  creditCards          CreditCard[]
+  transactions         Transaction[] @relation("SourceAccount")
+  incomingTransfers    Transaction[] @relation("DestinationAccount")
+
+  @@index([userId])
+}
+
+model CreditCard {
+  id             String   @id @default(cuid())
+  userId         String
+  accountId      String?
+  name           String
+  institution    String
+  lastFourDigits String?  @db.VarChar(4)
+  limit          Decimal  @db.Decimal(14, 2)
+  closingDay     Int
+  dueDay         Int
+  isArchived     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account  Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  invoices CardInvoice[]
+
+  @@index([userId])
+}
+
+model CardInvoice {
+  id             String        @id @default(cuid())
+  creditCardId   String
+  referenceYear  Int
+  referenceMonth Int
+  closingDate    DateTime
+  dueDate        DateTime
+  totalAmount    Decimal       @default(0) @db.Decimal(14, 2)
+  paidAmount     Decimal       @default(0) @db.Decimal(14, 2)
+  status         InvoiceStatus @default(OPEN)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  creditCard   CreditCard    @relation(fields: [creditCardId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([creditCardId, referenceYear, referenceMonth])
+  @@index([dueDate])
+}
+
+model Category {
+  id        String       @id @default(cuid())
+  userId    String
+  parentId  String?
+  name      String
+  type      CategoryType
+  icon      String?
+  color     String?
+  isDefault Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent       Category?     @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children     Category[]    @relation("CategoryHierarchy")
+  transactions Transaction[]
+
+  @@unique([userId, name, type])
+  @@index([userId])
+}
+
+model Transaction {
+  id                   String            @id @default(cuid())
+  userId               String
+  accountId            String
+  destinationAccountId String?
+  categoryId           String?
+  invoiceId            String?
+  type                 TransactionType
+  status               TransactionStatus @default(COMPLETED)
+  amount               Decimal           @db.Decimal(14, 2)
+  description          String
+  notes                String?
+  date                 DateTime
+  isRecurring          Boolean           @default(false)
+  installmentNumber    Int?
+  totalInstallments    Int?
+  installmentGroupId   String?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account            Account      @relation("SourceAccount", fields: [accountId], references: [id], onDelete: Cascade)
+  destinationAccount Account?     @relation("DestinationAccount", fields: [destinationAccountId], references: [id], onDelete: SetNull)
+  category           Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  invoice            CardInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, date])
+  @@index([accountId])
+  @@index([categoryId])
+  @@index([invoiceId])
+}
+
+model Goal {
+  id                  String     @id @default(cuid())
+  userId              String
+  name                String
+  type                GoalType   @default(OTHER)
+  targetAmount        Decimal    @db.Decimal(14, 2)
+  currentAmount       Decimal    @default(0) @db.Decimal(14, 2)
+  monthlyContribution Decimal?   @db.Decimal(14, 2)
+  targetDate          DateTime?
+  priority            Int        @default(1)
+  status              GoalStatus @default(ACTIVE)
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model Investment {
+  id            String         @id @default(cuid())
+  userId        String
+  name          String
+  ticker        String?
+  type          InvestmentType
+  institution   String
+  quantity      Decimal        @default(0) @db.Decimal(18, 8)
+  averagePrice  Decimal        @default(0) @db.Decimal(14, 4)
+  currentPrice  Decimal?       @db.Decimal(14, 4)
+  totalInvested Decimal        @default(0) @db.Decimal(14, 2)
+  currentValue  Decimal?       @db.Decimal(14, 2)
+  indexer       String?
+  rate          Decimal?       @db.Decimal(8, 4)
+  liquidityDays Int?
+  maturityDate  DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  user       User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operations InvestmentOperation[]
+
+  @@index([userId, type])
+}
+
+model InvestmentOperation {
+  id           String                  @id @default(cuid())
+  investmentId String
+  type         InvestmentOperationType
+  quantity     Decimal                 @db.Decimal(18, 8)
+  unitPrice    Decimal                 @db.Decimal(14, 4)
+  totalAmount  Decimal                 @db.Decimal(14, 2)
+  date         DateTime
+  notes        String?
+  createdAt    DateTime                @default(now())
+
+  investment Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+
+  @@index([investmentId, date])
+}
+
+model Alert {
+  id        String        @id @default(cuid())
+  userId    String
+  type      AlertType
+  severity  AlertSeverity @default(INFO)
+  title     String
+  message   String
+  isRead    Boolean       @default(false)
+  readAt    DateTime?
+  metadata  Json?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+}
+
+model AiConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId])
+}
+
+model AiMessage {
+  id             String        @id @default(cuid())
+  conversationId String
+  role           AiMessageRole
+  content        String
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
