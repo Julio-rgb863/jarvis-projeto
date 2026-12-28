@@ -1,0 +1,11 @@
+{
+	"expo": {
+		"name": "JARVIS",
+		"slug": "jarvis-mobile",
+		"version": "0.0.1",
+		"scheme": "jarvis",
+		"orientation": "portrait",
+		"userInterfaceStyle": "dark",
+		"plugins": ["expo-router"]
+	}
+}
