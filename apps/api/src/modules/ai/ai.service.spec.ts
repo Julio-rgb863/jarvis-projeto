@@ -17,6 +17,9 @@ describe("AiService", () => {
 		investment: { findMany: vi.fn() },
 		goal: { count: vi.fn() },
 		transaction: { findMany: vi.fn() },
+		task: { count: vi.fn() },
+		habit: { count: vi.fn() },
+		calendarEvent: { count: vi.fn() },
 	};
 
 	let service: AiService;
@@ -44,6 +47,9 @@ describe("AiService", () => {
 			{ type: "INCOME", amount: 5000 },
 			{ type: "EXPENSE", amount: 1800 },
 		]);
+		prismaMock.task.count.mockResolvedValue(3);
+		prismaMock.habit.count.mockResolvedValue(2);
+		prismaMock.calendarEvent.count.mockResolvedValue(1);
 		prismaMock.aiMessage.findMany.mockResolvedValue([
 			{ role: "USER", content: "Posso comprar um notebook?" },
 		]);
@@ -62,6 +68,9 @@ describe("AiService", () => {
 			activeGoalsCount: 2,
 			recentExpensesTotal: 1800,
 			recentIncomeTotal: 5000,
+			pendingTasksCount: 3,
+			activeHabitsCount: 2,
+			todayEventsCount: 1,
 		});
 	});
 });

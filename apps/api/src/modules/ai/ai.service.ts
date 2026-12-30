@@ -11,6 +11,9 @@ export type FinancialSnapshot = {
 	activeGoalsCount: number;
 	recentExpensesTotal: number;
 	recentIncomeTotal: number;
+	pendingTasksCount: number;
+	activeHabitsCount: number;
+	todayEventsCount: number;
 };
 
 @Injectable()
@@ -102,26 +105,47 @@ export class AiService {
 	}
 
 	async buildFinancialSnapshot(userId: string): Promise<FinancialSnapshot> {
-		const [accounts, investments, goals, recentTransactions] =
-			await Promise.all([
-				this.prisma.account.findMany({
-					where: { userId, isArchived: false },
-					select: { balance: true },
-				}),
-				this.prisma.investment.findMany({
-					where: { userId },
-					select: { totalInvested: true },
-				}),
-				this.prisma.goal.count({
-					where: { userId, status: "ACTIVE" },
-				}),
-				this.prisma.transaction.findMany({
-					where: { userId },
-					orderBy: { date: "desc" },
-					take: 20,
-					select: { type: true, amount: true },
-				}),
-			]);
+		const startOfDay = new Date();
+		startOfDay.setHours(0, 0, 0, 0);
+		const endOfDay = new Date();
+		endOfDay.setHours(23, 59, 59, 999);
+
+		const [
+			accounts,
+			investments,
+			goals,
+			recentTransactions,
+			pendingTasksCount,
+			activeHabitsCount,
+			todayEventsCount,
+		] = await Promise.all([
+			this.prisma.account.findMany({
+				where: { userId, isArchived: false },
+				select: { balance: true },
+			}),
+			this.prisma.investment.findMany({
+				where: { userId },
+				select: { totalInvested: true },
+			}),
+			this.prisma.goal.count({
+				where: { userId, status: "ACTIVE" },
+			}),
+			this.prisma.transaction.findMany({
+				where: { userId },
+				orderBy: { date: "desc" },
+				take: 20,
+				select: { type: true, amount: true },
+			}),
+			this.prisma.task.count({
+				where: { userId, status: { not: "DONE" } },
+			}),
+			this.prisma.habit.count({
+				where: { userId, isActive: true },
+			}),
+			this.prisma.calendarEvent.count({
+				where: { userId, startAt: { gte: startOfDay, lte: endOfDay } },
+			}),
+		]);
 
 		const totalAccountBalance = accounts.reduce(
 			(sum, acc) => sum + Number(acc.balance),
@@ -148,6 +172,9 @@ export class AiService {
 			activeGoalsCount: goals,
 			recentExpensesTotal: Number(recentExpensesTotal.toFixed(2)),
 			recentIncomeTotal: Number(recentIncomeTotal.toFixed(2)),
+			pendingTasksCount,
+			activeHabitsCount,
+			todayEventsCount,
 		};
 	}
 
@@ -168,7 +195,7 @@ export class AiService {
 				"1. Nunca invente números. Use apenas os dados reais fornecidos abaixo.",
 				"2. Sempre apresente Vantagens, Desvantagens e Riscos nas recomendações.",
 				"3. Nunca execute operações financeiras automaticamente.",
-				`Dados atuais do usuário: Saldo em contas: R$ ${snapshot.totalAccountBalance.toFixed(2)} (${snapshot.accountsCount} contas); Total investido: R$ ${snapshot.totalInvested.toFixed(2)} (${snapshot.investmentsCount} ativos); Metas ativas: ${snapshot.activeGoalsCount}; Receitas recentes: R$ ${snapshot.recentIncomeTotal.toFixed(2)}; Despesas recentes: R$ ${snapshot.recentExpensesTotal.toFixed(2)}.`,
+				`Dados atuais do usuário: Saldo em contas: R$ ${snapshot.totalAccountBalance.toFixed(2)} (${snapshot.accountsCount} contas); Total investido: R$ ${snapshot.totalInvested.toFixed(2)} (${snapshot.investmentsCount} ativos); Metas ativas: ${snapshot.activeGoalsCount}; Receitas recentes: R$ ${snapshot.recentIncomeTotal.toFixed(2)}; Despesas recentes: R$ ${snapshot.recentExpensesTotal.toFixed(2)}; Tarefas pendentes: ${snapshot.pendingTasksCount}; Eventos hoje: ${snapshot.todayEventsCount}; Hábitos ativos: ${snapshot.activeHabitsCount}.`,
 			].join("\n");
 
 			try {
@@ -204,6 +231,7 @@ export class AiService {
 			`- **Patrimônio investido**: R$ ${snapshot.totalInvested.toFixed(2)} (${snapshot.investmentsCount} ativo(s))`,
 			`- **Fluxo recente (últimas 20 transações)**: Receitas R$ ${snapshot.recentIncomeTotal.toFixed(2)} | Despesas R$ ${snapshot.recentExpensesTotal.toFixed(2)}`,
 			`- **Metas ativas**: ${snapshot.activeGoalsCount}`,
+			`- **Organização pessoal**: ${snapshot.pendingTasksCount} tarefa(s) pendente(s) | ${snapshot.todayEventsCount} compromisso(s) hoje | ${snapshot.activeHabitsCount} hábito(s) ativo(s)`,
 			"",
 			"**Vantagens**: Você tem visibilidade centralizada do saldo e dos aportes antes de tomar qualquer decisão.",
 			"**Desvantagens**: Sem uma chave de LLM configurada (`AI_API_KEY`), esta análise é apenas um resumo estruturado dos seus números.",

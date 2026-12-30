@@ -11,6 +11,8 @@ import {
 	loginSchema,
 	type SetupInput,
 	setupSchema,
+	type VerifyDeviceInput,
+	verifyDeviceSchema,
 } from "./auth.schemas.js";
 import { AuthService } from "./auth.service.js";
 import {
@@ -39,5 +41,18 @@ export class AuthController {
 	@Get("me")
 	me(@CurrentUser() user: AuthenticatedUser) {
 		return this.authService.getProfile(user.id);
+	}
+
+	@Post("device/verify")
+	verifyDevice(
+		@CurrentUser() user: AuthenticatedUser,
+		@Body({ schema: verifyDeviceSchema }) body: VerifyDeviceInput,
+	) {
+		return this.authService.verifyDevice(user.id, body);
+	}
+
+	@Get("security/logs")
+	securityLogs(@CurrentUser() user: AuthenticatedUser) {
+		return this.authService.getSecurityLogs(user.id);
 	}
 }

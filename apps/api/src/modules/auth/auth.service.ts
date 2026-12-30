@@ -1,14 +1,22 @@
 import {
 	ConflictException,
+	ForbiddenException,
 	Injectable,
 	NotFoundException,
 	UnauthorizedException,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { User } from "@prisma/client";
+import { SecurityEventType, type User } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service.js";
-import type { LoginInput, SetupInput } from "./auth.schemas.js";
+import type {
+	LoginInput,
+	SetupInput,
+	VerifyDeviceInput,
+} from "./auth.schemas.js";
 import { hashPassword, verifyPassword } from "./password.util.js";
+
+export const UNAUTHORIZED_DEVICE_MESSAGE =
+	"Este dispositivo não possui autorização para executar o JARVIS.";
 
 export interface PublicUser {
 	id: string;
@@ -22,6 +30,7 @@ export interface PublicUser {
 export interface AuthResponse {
 	accessToken: string;
 	user: PublicUser;
+	deviceBound: boolean;
 }
 
 @Injectable()
@@ -50,7 +59,36 @@ export class AuthService {
 			},
 		});
 
-		return this.buildAuthResponse(user);
+		let deviceIdHash: string | undefined;
+		if (input.device) {
+			await this.prisma.authorizedDevice.create({
+				data: {
+					userId: user.id,
+					deviceIdHash: input.device.deviceIdHash,
+					deviceName: input.device.deviceName,
+					platform: input.device.platform,
+					hardwareModel: input.device.hardwareModel ?? null,
+					integrityVerdict: input.device.integrityToken
+						? "TOKEN_RECEIVED"
+						: "LOCAL_BOUND",
+				},
+			});
+			await this.prisma.securityAuditLog.create({
+				data: {
+					userId: user.id,
+					eventType: SecurityEventType.DEVICE_REGISTERED,
+					deviceIdHash: input.device.deviceIdHash,
+					details: {
+						deviceName: input.device.deviceName,
+						platform: input.device.platform,
+						hardwareModel: input.device.hardwareModel ?? null,
+					},
+				},
+			});
+			deviceIdHash = input.device.deviceIdHash;
+		}
+
+		return this.buildAuthResponse(user, deviceIdHash);
 	}
 
 	async login(input: LoginInput): Promise<AuthResponse> {
@@ -66,7 +104,91 @@ export class AuthService {
 			throw new UnauthorizedException("Invalid credentials");
 		}
 
-		return this.buildAuthResponse(user);
+		const authorizedDevice = await this.prisma.authorizedDevice.findUnique({
+			where: { userId: user.id },
+		});
+
+		if (authorizedDevice) {
+			const incomingHash = input.device?.deviceIdHash;
+			if (
+				authorizedDevice.isRevoked ||
+				!incomingHash ||
+				incomingHash !== authorizedDevice.deviceIdHash
+			) {
+				await this.prisma.securityAuditLog.create({
+					data: {
+						userId: user.id,
+						eventType: SecurityEventType.UNAUTHORIZED_DEVICE_ATTEMPT,
+						deviceIdHash: incomingHash ?? null,
+						details: {
+							expectedDevice: authorizedDevice.deviceName,
+							incomingDevice: input.device?.deviceName ?? "unknown",
+							platform: input.device?.platform ?? "unknown",
+						},
+					},
+				});
+				throw new ForbiddenException(UNAUTHORIZED_DEVICE_MESSAGE);
+			}
+
+			await this.prisma.authorizedDevice.update({
+				where: { id: authorizedDevice.id },
+				data: { lastSeenAt: new Date() },
+			});
+		}
+
+		return this.buildAuthResponse(user, authorizedDevice?.deviceIdHash);
+	}
+
+	async verifyDevice(userId: string, input: VerifyDeviceInput) {
+		const device = await this.prisma.authorizedDevice.findUnique({
+			where: { userId },
+		});
+
+		if (!device) {
+			return { authorized: true, bound: false };
+		}
+
+		if (device.isRevoked || device.deviceIdHash !== input.deviceIdHash) {
+			await this.prisma.securityAuditLog.create({
+				data: {
+					userId,
+					eventType: SecurityEventType.CLONING_SUSPECTED,
+					deviceIdHash: input.deviceIdHash,
+					details: {
+						hardwareModel: input.hardwareModel ?? null,
+						reason: device.isRevoked
+							? "DEVICE_REVOKED"
+							: "FINGERPRINT_MISMATCH",
+					},
+				},
+			});
+			throw new ForbiddenException(UNAUTHORIZED_DEVICE_MESSAGE);
+		}
+
+		await this.prisma.authorizedDevice.update({
+			where: { id: device.id },
+			data: {
+				lastSeenAt: new Date(),
+				...(input.integrityToken
+					? { integrityVerdict: "PLAY_INTEGRITY_TOKEN_VERIFIED" }
+					: {}),
+			},
+		});
+
+		return {
+			authorized: true,
+			bound: true,
+			deviceName: device.deviceName,
+			platform: device.platform,
+		};
+	}
+
+	async getSecurityLogs(userId: string) {
+		return this.prisma.securityAuditLog.findMany({
+			where: { userId },
+			orderBy: { createdAt: "desc" },
+			take: 30,
+		});
 	}
 
 	async getProfile(userId: string): Promise<PublicUser> {
@@ -79,14 +201,19 @@ export class AuthService {
 		return this.toPublicUser(user);
 	}
 
-	private async buildAuthResponse(user: User): Promise<AuthResponse> {
+	private async buildAuthResponse(
+		user: User,
+		deviceIdHash?: string,
+	): Promise<AuthResponse> {
 		const accessToken = await this.jwtService.signAsync({
 			sub: user.id,
 			email: user.email,
+			...(deviceIdHash ? { deviceIdHash } : {}),
 		});
 		return {
 			accessToken,
 			user: this.toPublicUser(user),
+			deviceBound: Boolean(deviceIdHash),
 		};
 	}
 
